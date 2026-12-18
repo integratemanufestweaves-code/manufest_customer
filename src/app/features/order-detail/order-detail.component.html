@@ -133,12 +133,27 @@
                     <p class="order-item__status-note">Return window closed</p>
                   }
                   @if (returnProgress(item); as progress) {
-                    <p class="order-item__flag" role="status">
-                      {{ progress }}
-                      @if (returnFor(item)?.pickup?.trackingUrl; as trackUrl) {
-                        <a [href]="trackUrl" target="_blank" rel="noopener">Track return</a>
+                    <div class="return-status" [class.return-status--rejected]="returnFor(item)?.status === 'REJECTED'" role="status">
+                      <ol class="return-status__steps" aria-label="Return progress">
+                        @for (step of returnSteps(item); track step.label) {
+                          <li [class]="'return-status__step return-status__step--' + step.state">
+                            <span class="return-status__dot" aria-hidden="true"></span>
+                            <span class="return-status__label">{{ step.label }}</span>
+                          </li>
+                        }
+                      </ol>
+                      <p class="return-status__text">{{ progress }}</p>
+                      @if (returnFor(item)?.pickup; as pickup) {
+                        @if (pickup.awb) {
+                          <p class="return-status__meta">
+                            {{ pickup.courierName || 'Courier' }} &middot; AWB <span translate="no">{{ pickup.awb }}</span>
+                            @if (pickup.trackingUrl) {
+                              &middot; <a [href]="pickup.trackingUrl" target="_blank" rel="noopener">Track return</a>
+                            }
+                          </p>
+                        }
                       }
-                    </p>
+                    </div>
                   }
                   @if (notReceivedStatus(item); as reportNote) {
                     <p class="order-item__flag" role="status">{{ reportNote }}</p>
@@ -147,25 +162,54 @@
                   @if (item.itemStatus === 'delivered' || canTrackPackage(item)) {
                     <div class="order-item__actions">
                       @if (item.itemStatus === 'delivered' && isWithinReturnWindow(item.deliveredAt)) {
-                        <button type="button" (click)="openItemReturnForm(item)">Return</button>
+                        <button
+                          type="button"
+                          class="order-action"
+                          [class.order-action--active]="activePanel(item) === 'return'"
+                          [attr.aria-expanded]="activePanel(item) === 'return'"
+                          (click)="openItemReturnForm(item)"
+                        >
+                          <span class="order-action__icon" aria-hidden="true">↩</span> Return
+                        </button>
                       }
                       @if (canReportNotReceived(item)) {
-                        <button type="button" (click)="openNotReceivedForm(item)">I didn't receive this</button>
+                        <button
+                          type="button"
+                          class="order-action"
+                          [class.order-action--active]="activePanel(item) === 'not_received'"
+                          [attr.aria-expanded]="activePanel(item) === 'not_received'"
+                          (click)="openNotReceivedForm(item)"
+                        >
+                          <span class="order-action__icon" aria-hidden="true">?</span> I didn't receive this
+                        </button>
                       }
                       @if (item.itemStatus === 'delivered') {
-                        <button type="button" (click)="openReplacementForm(item)">Replacement</button>
                         @if (item.review || reviewedItemUuids().has(item.uuid)) {
                           <span class="order-item__reviewed">
                             Reviewed
                             @if (item.review) { <span aria-hidden="true">{{ '★'.repeat(item.review.rating) }}</span> }
                           </span>
-                        } @else if (reviewItemUuid() !== item.uuid) {
-                          <button type="button" (click)="openReviewForm(item)">Rate this product</button>
+                        } @else {
+                          <button
+                            type="button"
+                            class="order-action"
+                            [class.order-action--active]="activePanel(item) === 'review'"
+                            [attr.aria-expanded]="activePanel(item) === 'review'"
+                            (click)="openReviewForm(item)"
+                          >
+                            <span class="order-action__icon" aria-hidden="true">★</span> Rate this product
+                          </button>
                         }
                       }
                       @if (canTrackPackage(item)) {
-                        <button type="button" (click)="toggleTracking(item)">
-                          {{ trackingOpenItemUuid() === item.uuid ? 'Hide tracking' : 'Track package' }}
+                        <button
+                          type="button"
+                          class="order-action"
+                          [class.order-action--active]="activePanel(item) === 'tracking'"
+                          [attr.aria-expanded]="activePanel(item) === 'tracking'"
+                          (click)="toggleTracking(item)"
+                        >
+                          <span class="order-action__icon" aria-hidden="true">⌖</span> {{ trackingOpenItemUuid() === item.uuid ? 'Hide tracking' : 'Track package' }}
                         </button>
                       }
                     </div>
@@ -236,11 +280,14 @@
                           }
                         </div>
 
+                        <p class="return-guideline">
+                          <strong>Photos (at least 1 required):</strong> clear photos of the item and any damage or difference, up to {{ returnPhotoMaxCount }}.
+                        </p>
                         <div class="return-evidence">
                           @if (returnPhotos().length < returnPhotoMaxCount) {
                             <label class="return-evidence__pick">
                               <input type="file" accept="image/jpeg,image/png,image/webp" multiple (change)="onReturnPhotosSelected($event)" [disabled]="returnSubmitting()" />
-                              <span class="btn btn--outline">Add photos (optional)</span>
+                              <span class="btn btn--outline">{{ returnPhotos().length ? 'Add more photos' : 'Add photos' }}</span>
                             </label>
                           }
                           @for (photo of returnPhotos(); track photo.key) {
@@ -331,20 +378,6 @@
                     </div>
                   }
 
-                  @if (replacementItemUuid() === item.uuid) {
-                    <div class="order-item__action-form">
-                      <textarea rows="2" placeholder="Reason (required)" [(ngModel)]="replacementReason" [name]="'replacement-reason-' + item.uuid"></textarea>
-                      @if (replacementError()) {
-                        <p class="state-message state-message--error">{{ replacementError() }}</p>
-                      }
-                      <div class="order-item__action-form-buttons">
-                        <button type="button" class="btn btn--primary" [disabled]="replacementSubmitting()" (click)="submitReplacementForm()">
-                          {{ replacementSubmitting() ? 'Submitting…' : 'Submit' }}
-                        </button>
-                        <button type="button" class="btn btn--outline" (click)="closeReplacementForm()">Cancel</button>
-                      </div>
-                    </div>
-                  }
                 </div>
 
                 <p class="order-item__price">{{ formatPrice(item.totalPrice) }}</p>

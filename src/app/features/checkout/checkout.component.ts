@@ -15,6 +15,7 @@ import { Address, AddressRequest } from '../../core/models/customer.models';
 import { DeliveryCheckItem, DeliveryCheckResult, OrderDetail, PaymentMethod } from '../../core/models/order.models';
 import { CartItem } from '../../core/models/cart.models';
 import { formatPrice } from '../../core/utils/format-price';
+import { environment } from '../../../environments/environment';
 import { AddressFieldErrors, trimAddressForm, validateAddressForm } from '../../core/utils/address-validation';
 
 /**
@@ -81,6 +82,9 @@ export class CheckoutComponent implements OnInit {
       this.analytics.beginCheckout(this.checkoutSubtotal(), items.map(toAnalyticsItem));
     });
   }
+
+  /** "Dispatch may take a few extra days" note (environment.showDispatchDelayNotice). */
+  readonly showDispatchDelayNotice = environment.showDispatchDelayNotice ?? false;
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);

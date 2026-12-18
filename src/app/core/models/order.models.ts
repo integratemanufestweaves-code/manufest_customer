@@ -37,7 +37,7 @@ export interface DeliveryCheckItem {
   cartItemUuid: string;
   status: DeliveryStatus;
   estimatedDeliveryDays: number | null;
-  /** Courier's estimate as Shiprocket words it, e.g. "Nov 19, 2026". */
+  /** Courier's estimated delivery date, e.g. "2026-12-19". */
   etd: string | null;
 }
 
@@ -261,9 +261,7 @@ export interface OrderDetail extends OrderSummary {
   sellerGroups: OrderSellerGroup[];
 }
 
-/** Seller-entered parcels use the manual set; courier-booked (Shiprocket)
- * parcels also report ready_to_ship, pickup_scheduled, undelivered and
- * cancelled. */
+/** Parcel status as reported by the courier (Delhivery / Ekart). */
 export type DispatchStatus =
   | 'pending'
   | 'ready_to_ship'
@@ -285,19 +283,19 @@ export interface ShipmentTrackingEvent {
 }
 
 /** `GET /customer/shipments/order-items/:orderItemUuid` (added 2026-09-23,
- * read-only mirror of the seller-entered parcel — see
+ * read-only view of the parcel — see
  * `manufest_be/src/modules/shipments/shipments.api.js`'s header comment).
- * Either typed in by the seller (`provider: 'manual'`) or booked through
- * Shiprocket (`provider: 'shiprocket'` — live courier updates, and a
- * public `trackingUrl`). One parcel per physical unit (`order_items` row),
+ * Booked by the seller with Delhivery or Ekart: live courier updates and a
+ * public `trackingUrl`. Parcels from before 2026-12 may say 'manual' /
+ * 'shiprocket'. One parcel per physical unit (`order_items` row),
  * independent of `itemStatus`. */
 export interface Shipment {
   uuid: string;
   orderItemUuid: string;
-  provider: 'manual' | 'shiprocket';
+  provider: 'delhivery' | 'ekart' | 'manual' | 'shiprocket';
   courierPartner: string | null;
   trackingNumber: string | null;
-  /** Courier's public tracking page (Shiprocket parcels). */
+  /** Courier's public tracking page. */
   trackingUrl: string | null;
   dispatchStatus: DispatchStatus;
   dispatchDate: string | null;

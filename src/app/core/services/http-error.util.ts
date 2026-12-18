@@ -66,6 +66,15 @@ export function rethrowApiError(err: unknown): Observable<never> {
       };
       return throwError(() => apiError);
     }
+    // The proxy (nginx) answers an oversized upload with its own HTML page,
+    // so there's no JSON body — never show its raw "Http failure response"
+    // text to the customer.
+    if (err.status === 413) {
+      return throwError(() => ({ code: 'PAYLOAD_TOO_LARGE', message: 'This file is too large to upload.' } as ApiError));
+    }
+    if (err.status === 0) {
+      return throwError(() => ({ code: 'NETWORK_ERROR', message: 'Could not reach the server. Check your connection and try again.' } as ApiError));
+    }
     return throwError(() => ({ code: 'NETWORK_ERROR', message: err.message || 'Could not reach the server.' } as ApiError));
   }
   return throwError(() => ({ code: 'UNKNOWN_ERROR', message: 'Something went wrong.' } as ApiError));

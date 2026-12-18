@@ -133,14 +133,6 @@ export class OrderDetailComponent implements OnInit, OnDestroy {
   readonly returns = signal<ReturnRequest[]>([]);
   private evidenceSeq = 0;
 
-  /** `orderItemUuid` currently showing its inline replacement reason form —
-   * `null` when none is open. Replacement is unrelated to the refund flow
-   * (untouched backend route), kept separate from `returnPanel`. */
-  readonly replacementItemUuid = signal<string | null>(null);
-  replacementReason = '';
-  readonly replacementSubmitting = signal(false);
-  readonly replacementError = signal<string | null>(null);
-
   /** `orderItemUuid` whose inline review form is open — `null` when none. */
   readonly reviewItemUuid = signal<string | null>(null);
   readonly reviewRating = signal(0);
@@ -270,16 +262,47 @@ export class OrderDetailComponent implements OnInit, OnDestroy {
         return `Return not approved${ret.adminNote ? `: ${ret.adminNote}` : '.'}`;
       case 'APPROVED': {
         const pickup = ret.pickup;
+        if (pickup?.dispatchStatus === 'delivered') {
+          return 'Your return has reached the seller. Once they check it, your refund will be started.';
+        }
+        if (pickup?.dispatchStatus === 'picked_up' || pickup?.dispatchStatus === 'in_transit') {
+          return `${pickup.courierName || 'The courier'} has picked up your return and it's on its way to the seller. Your refund starts once it reaches the seller.`;
+        }
         if (pickup?.pickupScheduledDate) {
           return `Return approved. ${pickup.courierName || 'A courier'} will pick it up on ${this.formatDate(pickup.pickupScheduledDate)}. Keep it packed in its Manufest cover. Your refund starts once it reaches the seller.`;
         }
-        return "Return approved. We're booking a courier to pick it up; you'll get the date soon. Your refund starts once it reaches the seller.";
+        return "Return approved. We're arranging a courier to pick it up and will show the pickup date here. Your refund starts once it reaches the seller.";
       }
       case 'RECEIVED':
-        return 'The seller received your return. Your full refund has been started.';
+        return 'The seller received your return. Your refund will be started shortly.';
       default:
-        return 'Return complete. Your full refund has been started.';
+        return 'Return complete. Your full refund has been started; it usually reaches your account in 5 to 7 working days.';
     }
+  }
+
+  /** Progress strip under a return: requested -> ... -> refunded. */
+  returnSteps(item: OrderItem): { label: string; state: 'done' | 'current' | 'todo' | 'failed' }[] {
+    const ret = this.returnFor(item);
+    if (!ret) return [];
+    if (ret.status === 'REJECTED') {
+      return [
+        { label: 'Requested', state: 'done' },
+        { label: 'Not approved', state: 'failed' },
+      ];
+    }
+    const dispatch = ret.pickup?.dispatchStatus ?? null;
+    const reached: [string, boolean][] = [
+      ['Requested', true],
+      ['Approved', ret.status !== 'REQUESTED'],
+      ['Picked up', ret.status === 'RECEIVED' || ret.status === 'COMPLETED' || (!!dispatch && ['picked_up', 'in_transit', 'delivered'].includes(dispatch))],
+      ['Reached seller', ret.status === 'RECEIVED' || ret.status === 'COMPLETED' || dispatch === 'delivered'],
+      ['Refunded', ret.status === 'COMPLETED'],
+    ];
+    const firstTodo = reached.findIndex(([, done]) => !done);
+    return reached.map(([label, done], i): { label: string; state: 'done' | 'current' | 'todo' } => ({
+      label,
+      state: done ? 'done' : i === firstTodo ? 'current' : 'todo',
+    }));
   }
 
   /** Best-effort: a failure here just leaves the invoices card hidden. */
@@ -399,7 +422,30 @@ export class OrderDetailComponent implements OnInit, OnDestroy {
     return `We checked with the courier.${reply}`;
   }
 
+  /** Only one item panel (return, not received, review, tracking) is open
+   * at a time: opening one closes whichever was open, so two never stack. */
+  private closeItemPanels(): void {
+    if (!this.returnSubmitting()) this.returnPanel.set(null);
+    if (!this.notReceivedSubmitting()) this.notReceivedItemUuid.set(null);
+    if (!this.reviewSubmitting()) this.reviewItemUuid.set(null);
+    this.trackingOpenItemUuid.set(null);
+  }
+
+  /** Which panel is open for this item — drives the active action button. */
+  activePanel(item: OrderItem): 'return' | 'not_received' | 'review' | 'tracking' | null {
+    if (this.returnPanel()?.orderItemUuid === item.uuid) return 'return';
+    if (this.notReceivedItemUuid() === item.uuid) return 'not_received';
+    if (this.reviewItemUuid() === item.uuid) return 'review';
+    if (this.trackingOpenItemUuid() === item.uuid) return 'tracking';
+    return null;
+  }
+
   openNotReceivedForm(item: OrderItem): void {
+    if (this.notReceivedItemUuid() === item.uuid) {
+      this.closeNotReceivedForm();
+      return;
+    }
+    this.closeItemPanels();
     this.notReceivedItemUuid.set(item.uuid);
     this.notReceivedNote = '';
     this.notReceivedError.set(null);
@@ -568,6 +614,11 @@ export class OrderDetailComponent implements OnInit, OnDestroy {
   }
 
   openItemReturnForm(item: OrderItem): void {
+    if (this.returnPanel()?.orderItemUuid === item.uuid) {
+      this.closeReturnForm();
+      return;
+    }
+    this.closeItemPanels();
     this.returnPanel.set({ mode: 'item', orderItemUuid: item.uuid });
     this.returnReason = '';
     this.returnCoverConfirmed = false;
@@ -632,10 +683,25 @@ export class OrderDetailComponent implements OnInit, OnDestroy {
           .uploadReturnMedia(panel.orderItemUuid, { mediaType, fileBase64, fileName: file.name, mimeType: file.type })
           .subscribe({
             next: (media) => update({ status: 'done', uuid: media.uuid }),
-            error: (err) => update({ status: 'error', error: err?.message || 'Upload failed. Try again.' }),
+            error: (err) => update({ status: 'error', error: this.uploadErrorMessage(mediaType, err) }),
           });
       })
       .catch(() => update({ status: 'error', error: 'Could not read this file.' }));
+  }
+
+  /** Plain words for a failed evidence upload (never the raw HTTP text). */
+  private uploadErrorMessage(mediaType: ReturnMediaType, err: { code?: string; message?: string } | null): string {
+    if (err?.code === 'PAYLOAD_TOO_LARGE') {
+      return mediaType === 'video'
+        ? `This video is too large to upload. Record a shorter clip (under ${RETURN_VIDEO_MAX_MB}MB) and try again.`
+        : `This photo is too large. Use one under ${RETURN_PHOTO_MAX_MB}MB.`;
+    }
+    if (err?.code === 'NETWORK_ERROR' || err?.code === 'UNKNOWN_ERROR') return 'Upload failed. Check your connection and try again.';
+    return err?.message || 'Upload failed. Try again.';
+  }
+
+  get uploadedPhotoCount(): number {
+    return this.returnPhotos().filter((p) => p.status === 'done').length;
   }
 
   confirmReturn(): void {
@@ -653,6 +719,10 @@ export class OrderDetailComponent implements OnInit, OnDestroy {
     }
     if (this.returnUploading) {
       this.returnError.set('Wait for the photos to finish uploading.');
+      return;
+    }
+    if (!this.uploadedPhotoCount) {
+      this.returnError.set('Add at least one photo of the item.');
       return;
     }
     if (!this.returnCoverConfirmed) {
@@ -679,41 +749,12 @@ export class OrderDetailComponent implements OnInit, OnDestroy {
     });
   }
 
-  openReplacementForm(item: OrderItem): void {
-    this.replacementItemUuid.set(item.uuid);
-    this.replacementReason = '';
-    this.replacementError.set(null);
-  }
-
-  closeReplacementForm(): void {
-    this.replacementItemUuid.set(null);
-  }
-
-  submitReplacementForm(): void {
-    const orderItemUuid = this.replacementItemUuid();
-    const order = this.order();
-    if (!orderItemUuid || !order) return;
-    if (!this.replacementReason.trim()) {
-      this.replacementError.set('Tell us why so we can process this faster.');
+  openReviewForm(item: OrderItem): void {
+    if (this.reviewItemUuid() === item.uuid) {
+      this.closeReviewForm();
       return;
     }
-    this.replacementError.set(null);
-    this.replacementSubmitting.set(true);
-
-    this.orderService.requestReplacement(orderItemUuid, this.replacementReason.trim()).subscribe({
-      next: () => {
-        this.replacementSubmitting.set(false);
-        this.replacementItemUuid.set(null);
-        this.load(order.uuid);
-      },
-      error: (err) => {
-        this.replacementError.set(err?.message || 'Could not submit this request.');
-        this.replacementSubmitting.set(false);
-      },
-    });
-  }
-
-  openReviewForm(item: OrderItem): void {
+    this.closeItemPanels();
     this.reviewItemUuid.set(item.uuid);
     this.reviewRating.set(0);
     this.reviewText = '';
@@ -769,6 +810,7 @@ export class OrderDetailComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.closeItemPanels();
     this.trackingOpenItemUuid.set(item.uuid);
     this.trackingData.set(null);
     this.trackingError.set(null);

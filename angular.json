@@ -72,6 +72,7 @@
             },
             "development": {
               "optimization": false,
+              "index": { "input": "src/index.development.html", "output": "index.html" },
               "extractLicenses": false,
               "sourceMap": true,
               "fileReplacements": [

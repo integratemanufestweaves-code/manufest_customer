@@ -251,6 +251,11 @@
         @if (placeOrderError()) {
           <p class="state-message state-message--error">{{ placeOrderError() }}</p>
         }
+        @if (showDispatchDelayNotice) {
+          <p class="checkout-summary__note checkout-summary__note--info" role="note">
+            We're finishing our delivery setup, so dispatch may take a few extra days. We'll send you tracking details as soon as your order ships.
+          </p>
+        }
 
         <button
           type="button"

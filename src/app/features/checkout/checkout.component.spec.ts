@@ -109,6 +109,17 @@ describe('CheckoutComponent', () => {
       expect(orderService.checkDelivery).toHaveBeenCalledWith({ addressUuid: 'addr-9', paymentMethod: 'razorpay', cartItemUuids: ['a'] });
     });
 
+    it('shows the dispatch-delay note above Place order while it is switched on, and hides it when off', () => {
+      initWith([makeItem({ uuid: 'a' })]);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('dispatch may take a few extra days');
+
+      (component as { showDispatchDelayNotice: boolean }).showDispatchDelayNotice = false;
+      fixture.componentRef.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).not.toContain('dispatch may take a few extra days');
+    });
+
     it('shows the delivery estimate for a deliverable item and keeps Place order enabled', () => {
       const a = makeItem({ uuid: 'a' });
       initWith([a]);

@@ -42,6 +42,10 @@ export const environment = {
   // shared/test-mode-banner). Flip to false once this is the real,
   // official launch — that's the only change needed to remove it.
   showTestBanner: true,
+  // Checkout note "dispatch may take a few extra days" while courier
+  // booking is being set up (seller/admin courierEnabled=false). Set to
+  // false at courier go-live.
+  showDispatchDelayNotice: true,
   // How often an open storefront tab re-checks the live banner set
   // (ResponsiveBannerComponent) — see environment.development.ts.
   bannerPollMs: 15 * 60 * 1000,

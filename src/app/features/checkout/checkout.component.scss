@@ -384,6 +384,12 @@
     color: var(--color-danger);
     font-weight: 600;
   }
+
+  &--info {
+    margin-bottom: 10px;
+    color: var(--color-text-muted, var(--color-text-faint));
+    line-height: 1.45;
+  }
 }
 
 .checkout-notes {

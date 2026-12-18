@@ -28,10 +28,10 @@ describe('OrderDetailComponent — parcel tracking display', () => {
   const shipment = (overrides: Partial<Shipment> = {}): Shipment => ({
     uuid: 's-1',
     orderItemUuid: 'i-1',
-    provider: 'shiprocket',
+    provider: 'delhivery',
     courierPartner: 'Blue Dart Air',
     trackingNumber: 'AWB123',
-    trackingUrl: 'https://shiprocket.co/tracking/AWB123',
+    trackingUrl: 'https://www.delhivery.com/track/package/AWB123',
     dispatchStatus: 'in_transit',
     dispatchDate: null,
     deliveredDate: null,
@@ -426,6 +426,43 @@ describe('OrderDetailComponent — return with unboxing video', () => {
     const component = create();
     component.onReturnVideoSelected(pick(new File(['x'], 'notes.pdf', { type: 'application/pdf' })));
     expect(component.returnVideo()?.error).toContain('video file');
+  });
+
+  it('needs at least one photo as well as the video', async () => {
+    const component = create();
+    uploadReturnMedia.and.returnValue(of({ uuid: 'vid-1', mediaType: 'video', sizeBytes: 10 }));
+    component.onReturnVideoSelected(pick(video()));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    component.returnReason = 'Colour is different';
+    component.returnCoverConfirmed = true;
+    component.confirmReturn();
+    expect(component.returnError()).toBe('Add at least one photo of the item.');
+    expect(requestItemReturn).not.toHaveBeenCalled();
+  });
+
+  it('shows a plain message when the video is too large for the server', async () => {
+    const component = create();
+    uploadReturnMedia.and.returnValue(throwError(() => ({ code: 'PAYLOAD_TOO_LARGE', message: 'This file is too large to upload.' })));
+    component.onReturnVideoSelected(pick(video()));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(component.returnVideo()?.status).toBe('error');
+    expect(component.returnVideo()?.error).toContain('too large to upload');
+    expect(component.returnVideo()?.error).not.toContain('Http failure');
+  });
+
+  it('keeps only one item panel open at a time', () => {
+    const item1 = { uuid: 'item-1' } as OrderItem;
+    const component = create();
+    expect(component.activePanel(item1)).toBe('return');
+    component.openNotReceivedForm(item1);
+    expect(component.returnPanel()).toBeNull();
+    expect(component.activePanel(item1)).toBe('not_received');
+    component.openReviewForm(item1);
+    expect(component.notReceivedItemUuid()).toBeNull();
+    expect(component.activePanel(item1)).toBe('review');
+    // Clicking the open one again closes it.
+    component.openReviewForm(item1);
+    expect(component.activePanel(item1)).toBeNull();
   });
 
   it('uploads the video, then raises the return with it and the uploaded photos', async () => {

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Manufest Weave — Direct from manufacturer</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Keep in sync with BRAND_ASSETS.favicon (core/constants/brand-assets.ts) — index.html loads before Angular bootstraps, so this path can't be bound to that constant and must be updated by hand if it ever changes. PNGs rather than the old SVG, which was a 650 KB wrapper around a raster image and rendered blurry. -->
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/logo/manufest-weaves-mark-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/logo/manufest-weaves-mark-192.png">
+  <link rel="apple-touch-icon" href="assets/logo/manufest-weaves-mark-192.png">
+
+  <!--
+    Defense-in-depth headers (2026-09-10). This app is the one manufest_*
+    frontend a completely unauthenticated public visitor can load directly
+    — manufest_seller/manufest_admin only ever face logged-in staff/sellers
+    — so it carries a stricter baseline than either of those.
+
+    `img-src`/`connect-src` allow both the real API origin and
+    `localhost:4000` because this single static `index.html` is shared by
+    every build configuration (dev and prod alike — there's no
+    environment-specific templating of this file) — see environment.ts's
+    2026-09-10 header comment for the fileReplacements fix that *does*
+    correctly separate the two for the JS bundle's `apiBaseUrl`.
+    `style-src` needs `unsafe-inline` because Angular's default emulated
+    view encapsulation injects component styles as inline `<style>` tags
+    at runtime; there's no inline `<script>` anywhere in this app, so
+    `script-src 'self'` has no matching carve-out.
+
+    `frame-ancestors`/`report-uri` are deliberately omitted from the CSP
+    below — the spec doesn't honor them when CSP is delivered via
+    `<meta>`, only via a real `Content-Security-Policy` HTTP header, which
+    means clickjacking protection (frame-ancestors, or the older
+    X-Frame-Options) and CSP violation reporting must be configured at
+    the hosting/CDN layer, not here.
+
+    Razorpay Checkout additions (2026-09-14): `script-src` allows
+    `checkout.razorpay.com` for the Checkout.js bundle loaded below;
+    `frame-src` (a new directive — everything else here still falls back
+    to `default-src 'self'`) allows the payment iframe Checkout.js opens
+    against `api.razorpay.com`/`checkout.razorpay.com`; `connect-src`
+    allows `api.razorpay.com` (payment status polling) and
+    `lumberjack.razorpay.com` (Razorpay's own client-side analytics beacon
+    — harmless if blocked, allowed here so it doesn't spam the console).
+
+    Google Analytics 4 (2026-10-08): script-src allows googletagmanager.com
+    for gtag.js, which AnalyticsService injects only after the visitor
+    accepts analytics cookies; connect-src allows the GA collection
+    endpoints (*.google-analytics.com / *.analytics.google.com). img-src
+    already allows https: for GA's pixel fallback.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://checkout.razorpay.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: http://localhost:4000 https://manufestweave.in https://manufestweave.com https://manufest-media-storage.s3.ap-south-1.amazonaws.com https://manufest-user-media.s3.ap-south-1.amazonaws.com; font-src 'self' data:; frame-src https://api.razorpay.com https://checkout.razorpay.com; connect-src 'self' http://localhost:4000 https://manufestweave.in https://manufestweave.com https://api.razorpay.com https://lumberjack.razorpay.com https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Referrer-Policy" content="strict-origin-when-cross-origin">
+  <!-- checkout.js is NOT loaded here (2026-09-15) — it used to be, eagerly,
+       but Checkout.js pulls in its own large graph of per-payment-method
+       chunks (UPI, cards, wallets, Apple/Google Pay...) the instant it
+       initializes, which was firing on every single page (account, product
+       listing, etc.), not just checkout. RazorpayCheckoutService now injects
+       it lazily, only when `open()` is actually called. script-src above
+       still allows checkout.razorpay.com so that dynamic injection passes CSP. -->
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>
