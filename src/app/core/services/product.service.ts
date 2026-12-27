@@ -223,10 +223,13 @@ export class ProductService {
    * fully public and unauthenticated — so the proxied URL can be used
    * directly as an `<img>`/`<video>` `src`, no fetch-and-revoke dance
    * needed, and the browser's normal HTTP cache applies.
+   *
+   * `size`: 'card' for anything small, 'page' for the main photo of a
+   * product page. The backend ignores it for anything that has one size only.
    */
-  mediaSrc(rawUrl: string | null | undefined): string | null {
+  mediaSrc(rawUrl: string | null | undefined, size: 'card' | 'page' = 'card'): string | null {
     if (!rawUrl) return null;
-    return `${this.base}/media?url=${encodeURIComponent(rawUrl)}`;
+    return `${this.base}/media?url=${encodeURIComponent(rawUrl)}&size=${size}`;
   }
 
   private rethrow(err: unknown): Observable<never> {

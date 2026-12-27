@@ -36,7 +36,7 @@ describe('ProductService', () => {
     it('builds a proxy URL that embeds the encoded raw URL', () => {
       const raw = 'https://manufest-media-storage.s3.ap-south-1.amazonaws.com/product-media/images/a.jpg';
       const result = service.mediaSrc(raw);
-      expect(result).toBe(`${base}/media?url=${encodeURIComponent(raw)}`);
+      expect(result).toBe(`${base}/media?url=${encodeURIComponent(raw)}&size=card`);
     });
 
     it('percent-encodes special/reserved characters in the raw URL (spaces, &, ?, +, #)', () => {
@@ -45,16 +45,16 @@ describe('ProductService', () => {
       // The raw URL must not appear verbatim/unescaped inside the query string.
       expect(result).not.toContain('path with spaces');
       expect(result).not.toContain('name+plus?query=a&b=c');
-      expect(result).toBe(`${base}/media?url=${encodeURIComponent(raw)}`);
+      expect(result).toBe(`${base}/media?url=${encodeURIComponent(raw)}&size=card`);
       // Round-trips back to the exact original.
-      const embedded = result.split('url=')[1];
+      const embedded = result.split('url=')[1].split('&size=')[0];
       expect(decodeURIComponent(embedded)).toBe(raw);
     });
 
     it('does not double-encode a URL that already contains percent-encoded sequences', () => {
       const raw = 'https://s3.example.com/already%20encoded.jpg';
       const result = service.mediaSrc(raw)!;
-      const embedded = decodeURIComponent(result.split('url=')[1]);
+      const embedded = decodeURIComponent(result.split('url=')[1].split('&size=')[0]);
       expect(embedded).toBe(raw);
     });
 

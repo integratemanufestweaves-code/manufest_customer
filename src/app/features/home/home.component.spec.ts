@@ -50,7 +50,7 @@ describe('HomeComponent — media proxy routing', () => {
     const result = component.categoryImageSrc(raw);
 
     expect(spy).toHaveBeenCalledWith(raw);
-    expect(result).toBe(`${mediaBase}?url=${encodeURIComponent(raw)}`);
+    expect(result).toBe(`${mediaBase}?url=${encodeURIComponent(raw)}&size=card`);
   });
 
   it('categoryImageSrc() returns null for a null image_url instead of an empty <img src>', () => {

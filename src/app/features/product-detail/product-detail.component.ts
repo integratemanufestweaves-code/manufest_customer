@@ -213,11 +213,11 @@ export class ProductDetailComponent implements OnInit {
     // happened to be uploaded first — falls back to the first media item
     // for a variant that has no primary flagged yet (e.g. videos only).
     const primaryOrFirstMedia = variant?.media?.find((m) => m.isPrimary) ?? variant?.media?.[0];
-    this.selectedMediaUrl.set(primaryOrFirstMedia ? this.productService.mediaSrc(primaryOrFirstMedia.url) : null);
+    this.selectedMediaUrl.set(primaryOrFirstMedia ? this.productService.mediaSrc(primaryOrFirstMedia.url, 'page') : null);
   }
 
   selectMedia(url: string): void {
-    this.selectedMediaUrl.set(this.productService.mediaSrc(url));
+    this.selectedMediaUrl.set(this.productService.mediaSrc(url, 'page'));
   }
 
   mediaSrc(url: string): string | null {

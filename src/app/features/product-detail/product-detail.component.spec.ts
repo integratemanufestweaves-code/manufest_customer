@@ -193,7 +193,7 @@ describe('ProductDetailComponent', () => {
       spyOn(productService, 'getProductDetail').and.returnValue(of(makeDetail([variant])));
       fixture.detectChanges();
 
-      expect(component.selectedMediaUrl()).toBe(productService.mediaSrc('https://s3/primary.jpg'));
+      expect(component.selectedMediaUrl()).toBe(productService.mediaSrc('https://s3/primary.jpg', 'page'));
     });
 
     it('falls back to the first media item when nothing is flagged primary', () => {
@@ -205,7 +205,7 @@ describe('ProductDetailComponent', () => {
       spyOn(productService, 'getProductDetail').and.returnValue(of(makeDetail([variant])));
       fixture.detectChanges();
 
-      expect(component.selectedMediaUrl()).toBe(productService.mediaSrc('https://s3/first.jpg'));
+      expect(component.selectedMediaUrl()).toBe(productService.mediaSrc('https://s3/first.jpg', 'page'));
     });
 
     it('is null when the variant has no media at all', () => {
